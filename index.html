@@ -31,10 +31,10 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .tint.cool{opacity:.55;background:linear-gradient(180deg,#ff9a3c 10%,#7b4dff 85%)}
 
 /* prompter panel under the island */
-.prompter{position:fixed;left:50%;top:calc(var(--st) + 6px);transform:translateX(-50%);width:min(var(--pw,92vw),600px);height:var(--ph,190px);
-  background:var(--black);border-radius:26px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45);touch-action:none}
-.prompter .view{position:absolute;inset:16px 18px 22px;overflow:hidden;
-  -webkit-mask-image:linear-gradient(transparent,#000 18%,#000 72%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 72%,transparent)}
+.prompter{position:fixed;left:50%;top:0;transform:translateX(-50%);width:min(100vw,600px);height:calc(var(--st) + var(--ph,112px));
+  background:var(--black);border-radius:0 0 30px 30px;overflow:hidden;box-shadow:0 14px 40px rgba(0,0,0,.45);touch-action:none}
+.prompter .view{position:absolute;top:max(2px,calc(var(--st) - 6px));left:18px;right:18px;bottom:22px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
 .prompter .text{font-family:var(--mono);font-weight:500;font-size:var(--fs,21px);line-height:1.42;text-align:center;will-change:transform}
 .prompter .w{color:var(--dim);transition:color .15s}
 .prompter .w.read{color:var(--ink)}
@@ -120,7 +120,7 @@ video.preview{width:100%;max-height:50vh;border-radius:14px;background:#000}
   <div class="row"><h2>Settings</h2><button class="pill primary" id="setDone">Done</button></div>
   <div class="ctl"><label for="fR">Text size</label><input id="fR" type="range" min="14" max="40" value="21"><output id="fO">21</output></div>
   <div class="ctl"><label for="sR">Scroll speed</label><input id="sR" type="range" min="40" max="260" value="130"><output id="sO">130</output></div>
-  <div class="ctl"><label for="hR">Panel height</label><input id="hR" type="range" min="110" max="420" value="190"><output id="hO">190</output></div>
+  <div class="ctl"><label for="hR">Panel height</label><input id="hR" type="range" min="70" max="380" value="112"><output id="hO">112</output></div>
   <div><p class="hint" style="margin-bottom:6px">Glow</p>
     <div class="seg" id="tintSeg"><button data-t="" aria-pressed="false">Off</button><button data-t="warm" aria-pressed="true">Sunset</button><button data-t="cool" aria-pressed="false">Dusk</button></div></div>
   <div><p class="hint" style="margin-bottom:6px">Camera view</p>
@@ -169,7 +169,7 @@ function render(){
   cursor=Math.min(cursor,Math.max(0,words.length-1));paint();snap();
 }
 function paint(){words.forEach((s,i)=>s.classList.toggle('read',i<cursor));}
-const readLine=()=>view.clientHeight*0.34;
+const readLine=()=>6;
 function snap(){const w=words[cursor];if(w)target=Math.max(0,w.offsetTop-readLine());}
 function setCursor(i){cursor=Math.max(0,Math.min(words.length-1,i));paint();snap();}
 function syncFromOffset(){const line=offset+readLine();let i=0;while(i<words.length-1&&words[i+1].offsetTop<=line)i++;cursor=i;paint();}
@@ -202,9 +202,9 @@ const endDrag=e=>{if(!sd)return;const d=sd;sd=null;view.classList.remove('draggi
   if(i>=0){setTimeout(()=>{if(lastTap===now){setCursor(i);if(mode==='auto')offset=target;}},300);}};
 view.addEventListener('pointerup',endDrag);view.addEventListener('pointercancel',endDrag);
 let drag=null;
-grip.addEventListener('pointerdown',e=>{drag={y:e.clientY,h:P.getBoundingClientRect().height};grip.setPointerCapture(e.pointerId);e.stopPropagation();});
-grip.addEventListener('pointermove',e=>{if(!drag)return;setH(Math.max(110,Math.min(window.innerHeight*0.7,drag.h+e.clientY-drag.y)));});
-grip.addEventListener('pointerup',()=>{if(drag){drag=null;store.set('glance-hR',$('hR').value);}});
+grip.addEventListener('pointerdown',e=>{drag={y:e.clientY,h:+$('hR').value};grip.setPointerCapture(e.pointerId);e.stopPropagation();});
+grip.addEventListener('pointermove',e=>{if(!drag)return;setH(Math.max(70,Math.min(window.innerHeight*0.6,drag.h+e.clientY-drag.y)));});
+grip.addEventListener('pointerup',()=>{if(drag){drag=null;store.set('glance2-hR',$('hR').value);}});
 function setH(h){P.style.setProperty('--ph',Math.round(h)+'px');$('hR').value=Math.round(h);$('hO').textContent=Math.round(h);requestAnimationFrame(snap);}
 $('editChip').onclick=e=>{e.stopPropagation();openEditor();};
 
@@ -299,7 +299,7 @@ $('clearBtn').onclick=()=>{ta.value='';countWords();ta.focus();};
 $('topBtn').onclick=()=>{editFrom=0;toast('The script will start from the top.');};
 $('scriptDone').onclick=()=>{$('scriptSheet').hidden=true;store.set('glance-script',ta.value);cursor=editFrom;render();if(editFrom===0)restart();else offset=target;};
 $('setBtn').onclick=()=>open('setSheet');$('setDone').onclick=()=>$('setSheet').hidden=true;
-function bind(id,out,apply){const r=$(id),key='glance-'+id,v=store.get(key);if(v)r.value=v;const f=()=>{$(out).textContent=r.value;apply&&apply(r.value);store.set(key,r.value);};r.addEventListener('input',f);f();}
+function bind(id,out,apply){const r=$(id),key='glance2-'+id,v=store.get(key);if(v)r.value=v;const f=()=>{$(out).textContent=r.value;apply&&apply(r.value);store.set(key,r.value);};r.addEventListener('input',f);f();}
 bind('fR','fO',v=>{P.style.setProperty('--fs',v+'px');requestAnimationFrame(snap);});
 bind('sR','sO');
 bind('hR','hO',v=>{P.style.setProperty('--ph',v+'px');requestAnimationFrame(snap);});
