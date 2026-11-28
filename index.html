@@ -23,7 +23,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 [hidden]{display:none!important}
 
 /* camera */
-#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#111}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#cam.fill{object-fit:cover}
 #cam.mirror{transform:scaleX(-1)}
 .tint{position:fixed;inset:0;pointer-events:none;mix-blend-mode:soft-light;opacity:0;transition:opacity .4s}
 .tint.warm{opacity:.55;background:linear-gradient(180deg,#ff9a3c,#ff5f2e 70%)}
@@ -37,7 +38,13 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .prompter .text{font-family:var(--mono);font-weight:500;font-size:var(--fs,21px);line-height:1.42;text-align:center;will-change:transform}
 .prompter .w{color:var(--dim);transition:color .15s}
 .prompter .w.read{color:var(--ink)}
-.prompter .grip{position:absolute;left:50%;bottom:7px;width:40px;height:5px;margin-left:-20px;border-radius:3px;background:rgba(255,255,255,.28)}
+.prompter .view{cursor:grab;touch-action:none}
+.prompter .view.dragging{cursor:grabbing}
+.prompter .w{cursor:pointer}
+.prompter .edit{position:absolute;left:12px;bottom:3px;font:600 10px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);padding:6px 8px;border-radius:8px}
+.prompter .edit:active{background:rgba(255,255,255,.12)}
+.prompter .grip{position:absolute;left:50%;bottom:0;width:90px;height:22px;margin-left:-45px;touch-action:none;cursor:ns-resize}
+.prompter .grip::after{content:'';position:absolute;left:25px;bottom:7px;width:40px;height:5px;border-radius:3px;background:rgba(255,255,255,.28)}
 .prompter .state{position:absolute;right:16px;bottom:5px;font:600 9px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
 .prompter .state.live{color:var(--ok)}
 
@@ -50,13 +57,18 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .recbtn{width:70px;height:70px;border-radius:50%;border:4px solid var(--ink);display:grid;place-items:center}
 .recbtn i{display:block;width:52px;height:52px;border-radius:50%;background:var(--accent);transition:all .2s}
 .recbtn.rec i{width:26px;height:26px;border-radius:7px;background:var(--rec)}
-.timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 112px);font:600 13px/1 var(--mono);background:var(--rec);padding:6px 10px;border-radius:8px;font-variant-numeric:tabular-nums}
+.zoomrow{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 104px);display:flex;gap:6px;padding:4px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.zoomrow button{min-width:38px;height:30px;border-radius:999px;font:600 12px/1 var(--mono);color:var(--ink)}
+.zoomrow button[aria-pressed="true"]{background:var(--ink);color:#000}
+.timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 146px);font:600 13px/1 var(--mono);background:var(--rec);padding:6px 10px;border-radius:8px;font-variant-numeric:tabular-nums}
 
 /* sheets */
 .sheet{position:fixed;inset:auto 0 0 0;max-height:88%;background:#121216;border-radius:22px 22px 0 0;padding:18px max(16px,env(safe-area-inset-left,0px)) calc(var(--sb) + 18px);
   display:flex;flex-direction:column;gap:14px;box-shadow:0 -20px 50px rgba(0,0,0,.5);z-index:20}
 .sheet h2{margin:0;font-size:17px;font-weight:600}
 .sheet .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet .tools{display:flex;gap:8px;flex-wrap:wrap}
+.sheet .tools .pill{padding:8px 12px;font-size:13px}
 .sheet textarea{width:100%;flex:1;min-height:42vh;background:#1c1c22;color:var(--ink);border:1px solid #2a2a33;border-radius:14px;padding:14px;font:16px/1.5 var(--body);resize:none}
 .pill{padding:10px 16px;border-radius:999px;background:#26262e;font-weight:600}
 .pill.primary{background:var(--ink);color:#000}
@@ -82,11 +94,13 @@ video.preview{width:100%;max-height:50vh;border-radius:14px;background:#000}
 
 <div class="prompter" id="prompter" aria-label="Teleprompter">
   <div class="view" id="view"><div class="text" id="text"></div></div>
+  <button class="edit" id="editChip" aria-label="Edit script">Edit</button>
   <div class="state" id="state">Ready</div>
   <div class="grip"></div>
 </div>
 
 <div class="timer" id="timer" hidden>0:00</div>
+<div class="zoomrow" id="zoomRow" hidden></div>
 
 <div class="dock">
   <button class="ic" id="scriptBtn" aria-label="Edit script"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg></button>
@@ -98,6 +112,7 @@ video.preview{width:100%;max-height:50vh;border-radius:14px;background:#000}
 
 <section class="sheet" id="scriptSheet" hidden>
   <div class="row"><h2>Script</h2><button class="pill primary" id="scriptDone">Done</button></div>
+  <div class="tools"><button class="pill" id="pasteBtn">Paste</button><button class="pill" id="clearBtn">Clear</button><button class="pill" id="topBtn">Start from top</button><span class="hint" id="wordCount" style="align-self:center;margin-left:auto"></span></div>
   <textarea id="script" spellcheck="true" aria-label="Script"></textarea>
 </section>
 
@@ -108,8 +123,10 @@ video.preview{width:100%;max-height:50vh;border-radius:14px;background:#000}
   <div class="ctl"><label for="hR">Panel height</label><input id="hR" type="range" min="110" max="420" value="190"><output id="hO">190</output></div>
   <div><p class="hint" style="margin-bottom:6px">Glow</p>
     <div class="seg" id="tintSeg"><button data-t="" aria-pressed="false">Off</button><button data-t="warm" aria-pressed="true">Sunset</button><button data-t="cool" aria-pressed="false">Dusk</button></div></div>
+  <div><p class="hint" style="margin-bottom:6px">Camera view</p>
+    <div class="seg" id="fitSeg"><button data-f="fit" aria-pressed="true">Full frame</button><button data-f="fill" aria-pressed="false">Fill screen</button></div></div>
   <div class="row"><span>Camera</span><button class="pill" id="flipBtn">Flip camera</button></div>
-  <p class="hint">Drag the grip under the script to resize it. Double-tap the script to jump back to the start. Voice mode moves only while you talk.</p>
+  <p class="hint">Drag the script up or down to scroll it. Tap any word to jump there. Double-tap the script, or tap Edit, to change it. Drag the bar at the bottom of the panel to resize it.</p>
 </section>
 
 <section class="sheet" id="doneSheet" hidden>
@@ -142,7 +159,7 @@ If you want to try it, write your script here, tap record, and talk. That's it.`
 /* ---------- prompter ---------- */
 const ta=$('script'), textEl=$('text'), view=$('view'), stateEl=$('state'), P=$('prompter');
 ta.value=store.get('glance-script')||SAMPLE;
-let words=[],norm=[],cursor=0,offset=0,target=0,mode='idle'; // idle | auto | voice
+let words=[],norm=[],cursor=0,offset=0,target=0,mode='idle'; let sd=null,lastTap=0; // idle | auto | voice
 const n1=s=>s.toLowerCase().replace(/[^a-z0-9']/g,'');
 function render(){
   textEl.textContent='';words=[];norm=[];
@@ -161,7 +178,7 @@ let last=performance.now();
 (function tick(t){const dt=Math.min(.1,(t-last)/1000);last=t;
   if(mode==='auto'){offset+=(+$('sR').value/60)*(+$('fR').value*1.42)*dt/1.6;
     if(offset>textEl.scrollHeight)offset=textEl.scrollHeight;target=offset;syncFromOffset();}
-  else offset+=(target-offset)*Math.min(1,dt*7);
+  else if(mode!=='held'&&!sd?.moved)offset+=(target-offset)*Math.min(1,dt*7);
   textEl.style.transform=`translateY(${-offset}px)`;requestAnimationFrame(tick);})(last);
 function setMode(m){mode=m;
   stateEl.textContent=m==='voice'?'Listening':m==='auto'?'Scrolling':'Ready';
@@ -169,14 +186,27 @@ function setMode(m){mode=m;
   $('playBtn').classList.toggle('on',m==='auto'&&!recording);
   if(m==='auto')offset=target;}
 
-/* double-tap to restart, drag grip to resize */
-let lastTap=0;
-P.addEventListener('pointerup',e=>{const now=Date.now();if(now-lastTap<300){restart();}lastTap=now;});
+/* script panel: drag to scroll, tap a word to jump, double-tap to edit, drag grip to resize */
+const grip=P.querySelector('.grip');
+view.addEventListener('pointerdown',e=>{sd={y:e.clientY,x:e.clientX,o:offset,moved:false,was:mode};view.setPointerCapture(e.pointerId);});
+view.addEventListener('pointermove',e=>{if(!sd)return;const dy=e.clientY-sd.y;
+  if(!sd.moved&&Math.abs(dy)>6){sd.moved=true;view.classList.add('dragging');if(mode==='auto')mode='held';}
+  if(sd.moved){offset=target=Math.max(0,Math.min(textEl.scrollHeight-20,sd.o-dy));syncFromOffset();}});
+const endDrag=e=>{if(!sd)return;const d=sd;sd=null;view.classList.remove('dragging');
+  if(mode==='held')mode='auto';
+  if(d.moved)return;
+  const now=Date.now();
+  if(now-lastTap<300){lastTap=0;openEditor();return;}
+  lastTap=now;
+  const el=document.elementFromPoint(e.clientX,e.clientY);const i=words.indexOf(el);
+  if(i>=0){setTimeout(()=>{if(lastTap===now){setCursor(i);if(mode==='auto')offset=target;}},300);}};
+view.addEventListener('pointerup',endDrag);view.addEventListener('pointercancel',endDrag);
 let drag=null;
-P.addEventListener('pointerdown',e=>{const r=P.getBoundingClientRect();if(e.clientY>r.bottom-30){drag={y:e.clientY,h:r.height};P.setPointerCapture(e.pointerId);}});
-P.addEventListener('pointermove',e=>{if(!drag)return;const h=Math.max(110,Math.min(window.innerHeight*0.6,drag.h+e.clientY-drag.y));setH(h);});
-P.addEventListener('pointerup',()=>{if(drag){drag=null;store.set('glance-hR',$('hR').value);}});
+grip.addEventListener('pointerdown',e=>{drag={y:e.clientY,h:P.getBoundingClientRect().height};grip.setPointerCapture(e.pointerId);e.stopPropagation();});
+grip.addEventListener('pointermove',e=>{if(!drag)return;setH(Math.max(110,Math.min(window.innerHeight*0.7,drag.h+e.clientY-drag.y)));});
+grip.addEventListener('pointerup',()=>{if(drag){drag=null;store.set('glance-hR',$('hR').value);}});
 function setH(h){P.style.setProperty('--ph',Math.round(h)+'px');$('hR').value=Math.round(h);$('hO').textContent=Math.round(h);requestAnimationFrame(snap);}
+$('editChip').onclick=e=>{e.stopPropagation();openEditor();};
 
 /* ---------- voice following ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -207,8 +237,19 @@ $('playBtn').onclick=()=>{if(recording)return;
 const cam=$('cam');let stream=null,facing='user';
 async function startCam(){
   if(stream)stream.getTracks().forEach(t=>t.stop());
-  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1080},height:{ideal:1920}},audio:true});
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1440}},audio:true});
   cam.srcObject=stream;cam.classList.toggle('mirror',facing==='user');await cam.play().catch(()=>{});
+  setupZoom();
+}
+function setupZoom(){
+  const row=$('zoomRow');row.textContent='';row.hidden=true;
+  const tr=stream&&stream.getVideoTracks()[0];const cap=tr&&tr.getCapabilities?tr.getCapabilities():{};
+  if(!cap.zoom)return;
+  const min=cap.zoom.min,max=Math.min(cap.zoom.max,min*3);
+  const steps=[min,Math.min(max,min*1.5),Math.min(max,min*2)].filter((v,i,a)=>a.indexOf(v)===i);
+  const apply=z=>{tr.applyConstraints({advanced:[{zoom:z}]}).catch(()=>{});row.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.z===z));};
+  steps.forEach(z=>{const b=document.createElement('button');b.dataset.z=z;b.textContent=(z/min).toFixed(z/min%1?1:0)+'×';b.onclick=()=>apply(z);row.appendChild(b);});
+  if(steps.length>1)row.hidden=false;apply(min);
 }
 $('startBtn').onclick=async()=>{
   if(!navigator.mediaDevices?.getUserMedia){$('gateMsg').textContent='This browser can’t use the camera. Open the page in Safari or Chrome.';return;}
@@ -248,8 +289,15 @@ $('saveBtn').onclick=async()=>{
 
 /* ---------- sheets & settings ---------- */
 const open=id=>{['scriptSheet','setSheet'].forEach(s=>$(s).hidden=s!==id);};
-$('scriptBtn').onclick=()=>{if(recording)return;open('scriptSheet');ta.focus();};
-$('scriptDone').onclick=()=>{$('scriptSheet').hidden=true;store.set('glance-script',ta.value);cursor=0;render();restart();};
+let editFrom=0;
+function countWords(){const n=ta.value.split(/\s+/).filter(Boolean).length;$('wordCount').textContent=n+' words · about '+Math.max(1,Math.round(n/150))+' min';}
+function openEditor(){if(recording)return;editFrom=cursor;open('scriptSheet');countWords();ta.focus();}
+$('scriptBtn').onclick=openEditor;
+ta.addEventListener('input',countWords);
+$('pasteBtn').onclick=async()=>{try{const t=await navigator.clipboard.readText();if(t){ta.value=t;countWords();}}catch(e){toast('Tap in the box, then long-press and choose Paste.');}};
+$('clearBtn').onclick=()=>{ta.value='';countWords();ta.focus();};
+$('topBtn').onclick=()=>{editFrom=0;toast('The script will start from the top.');};
+$('scriptDone').onclick=()=>{$('scriptSheet').hidden=true;store.set('glance-script',ta.value);cursor=editFrom;render();if(editFrom===0)restart();else offset=target;};
 $('setBtn').onclick=()=>open('setSheet');$('setDone').onclick=()=>$('setSheet').hidden=true;
 function bind(id,out,apply){const r=$(id),key='glance-'+id,v=store.get(key);if(v)r.value=v;const f=()=>{$(out).textContent=r.value;apply&&apply(r.value);store.set(key,r.value);};r.addEventListener('input',f);f();}
 bind('fR','fO',v=>{P.style.setProperty('--fs',v+'px');requestAnimationFrame(snap);});
@@ -258,6 +306,9 @@ bind('hR','hO',v=>{P.style.setProperty('--ph',v+'px');requestAnimationFrame(snap
 const tint=$('tint');function setTint(t){tint.className='tint '+t;document.querySelectorAll('#tintSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));store.set('glance-tint',t);}
 document.querySelectorAll('#tintSeg button').forEach(b=>b.onclick=()=>setTint(b.dataset.t));
 setTint(store.get('glance-tint')??'warm');
+function setFit(f){cam.classList.toggle('fill',f==='fill');document.querySelectorAll('#fitSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===f));store.set('glance-fit',f);}
+document.querySelectorAll('#fitSeg button').forEach(b=>b.onclick=()=>setFit(b.dataset.f));
+setFit(store.get('glance-fit')||'fit');
 
 let tT;function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(tT);tT=setTimeout(()=>t.hidden=true,2200);}
 window.addEventListener('resize',()=>requestAnimationFrame(snap));
